@@ -1,3 +1,6 @@
+// Track pathname so we only remove chat when user navigates (not on every DOM mutation)
+let lastProblemsPathname = '';
+
 // Check if current URL is a specific problem page (not just /problems/)
 function isProblemsPage() {
   const pathname = window.location.pathname;
@@ -79,9 +82,9 @@ function createAIHelpButton() {
     aiHelpButton.style.boxShadow = '0 1px 0 rgba(0, 0, 0, 0.25)';
   });
 
-  // Add click handler (placeholder for now)
+  // Add click handler to toggle chat window
   aiHelpButton.addEventListener('click', () => {
-    // TODO: Open AI chat interface
+    toggleChatWindow();
   });
 
   // Find the specific container div
@@ -106,13 +109,311 @@ function removeAIHelpButton() {
   if (button) {
     button.remove();
   }
+  // Also remove chat window when navigating away
+  removeChatWindow();
+}
+
+// Create and inject the chat window
+function createChatWindow() {
+  // Check if chat window already exists
+  if (document.getElementById('az-ai-chat-window')) {
+    return;
+  }
+
+  const container = document.querySelector('.coding_desc_container__gdB9M');
+  if (!container) {
+    return;
+  }
+
+  // Theme colors: dark messages area for contrast; bluish-gray (no black) for UI elements
+  const CHAT_BG = '#161d29';              // main chat + messages area (darker so AI bubbles stand out)
+  const CHAT_HEADER_FOOTER_BG = '#2b384e'; // header & input bar (bluish gray)
+  const CHAT_BORDER = '#3c4f6d';
+  const CHAT_TEXT = '#f1f5ff';
+  const CHAT_INPUT_BG = '#2b384e';         // input field (bluish gray)
+  const CHAT_USER_MSG_BG = '#2b384e';     // user bubbles (bluish gray)
+  const CHAT_AI_MSG_BG = '#33445d';       // AI bubbles (lighter blue-gray, contrasts with CHAT_BG)
+  const CHAT_BUTTON_BG = '#2b384e';
+  const CHAT_BUTTON_HOVER = '#33445d';
+  const CHAT_LABEL = '#94a3b8';
+
+  // Create chat window container
+  const chatWindow = document.createElement('div');
+  chatWindow.id = 'az-ai-chat-window';
+  chatWindow.style.cssText = `
+    width: 100%;
+    max-height: 45%;
+    display: flex;
+    flex-direction: column;
+    background-color: ${CHAT_BG};
+    border: 1px solid ${CHAT_BORDER};
+    border-radius: 8px;
+    margin-top: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  `;
+
+  // Chat header with close button
+  const chatHeader = document.createElement('div');
+  chatHeader.style.cssText = `
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid ${CHAT_BORDER};
+    background-color: ${CHAT_HEADER_FOOTER_BG};
+  `;
+
+  const chatTitle = document.createElement('div');
+  chatTitle.textContent = 'AI Help';
+  chatTitle.style.cssText = `
+    color: ${CHAT_TEXT};
+    font-weight: 600;
+    font-size: 14px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  `;
+
+  const closeButton = document.createElement('button');
+  closeButton.innerHTML = '×';
+  closeButton.style.cssText = `
+    background: none;
+    border: none;
+    color: ${CHAT_TEXT};
+    font-size: 24px;
+    cursor: pointer;
+    padding: 0;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: color 0.2s ease;
+  `;
+  closeButton.addEventListener('mouseenter', () => {
+    closeButton.style.color = '#ff6b6b';
+  });
+  closeButton.addEventListener('mouseleave', () => {
+    closeButton.style.color = CHAT_TEXT;
+  });
+  closeButton.addEventListener('click', () => {
+    removeChatWindow();
+  });
+
+  chatHeader.appendChild(chatTitle);
+  chatHeader.appendChild(closeButton);
+
+  // Messages container
+  const messagesContainer = document.createElement('div');
+  messagesContainer.id = 'az-ai-chat-messages';
+  messagesContainer.style.cssText = `
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 200px;
+    max-height: calc(45vh - 140px);
+    background-color: ${CHAT_BG};
+  `;
+
+  // Custom scrollbar styling
+  messagesContainer.style.scrollbarWidth = 'thin';
+  messagesContainer.style.scrollbarColor = `${CHAT_BORDER} ${CHAT_BG}`;
+
+  // Input container
+  const inputContainer = document.createElement('div');
+  inputContainer.style.cssText = `
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid ${CHAT_BORDER};
+    background-color: ${CHAT_HEADER_FOOTER_BG};
+  `;
+
+  const messageInput = document.createElement('input');
+  messageInput.type = 'text';
+  messageInput.placeholder = 'Ask a question or request help...';
+  messageInput.id = 'az-ai-chat-input';
+  messageInput.style.cssText = `
+    flex: 1;
+    padding: 10px 12px;
+    background-color: ${CHAT_INPUT_BG};
+    border: 1px solid ${CHAT_BORDER};
+    border-radius: 6px;
+    color: ${CHAT_TEXT};
+    font-size: 14px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    outline: none;
+    transition: border-color 0.2s ease;
+  `;
+  messageInput.addEventListener('focus', () => {
+    messageInput.style.borderColor = '#4b638a';
+  });
+  messageInput.addEventListener('blur', () => {
+    messageInput.style.borderColor = CHAT_BORDER;
+  });
+  messageInput.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+
+  const sendButton = document.createElement('button');
+  sendButton.textContent = 'Send';
+  sendButton.style.cssText = `
+    padding: 10px 20px;
+    background-color: ${CHAT_BUTTON_BG};
+    color: ${CHAT_TEXT};
+    border: 1px solid ${CHAT_BORDER};
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    transition: background-color 0.2s ease;
+    outline: none;
+  `;
+  sendButton.addEventListener('mouseenter', () => {
+    sendButton.style.backgroundColor = CHAT_BUTTON_HOVER;
+  });
+  sendButton.addEventListener('mouseleave', () => {
+    sendButton.style.backgroundColor = CHAT_BUTTON_BG;
+  });
+  sendButton.addEventListener('click', sendMessage);
+
+  inputContainer.appendChild(messageInput);
+  inputContainer.appendChild(sendButton);
+
+  // Assemble chat window
+  chatWindow.appendChild(chatHeader);
+  chatWindow.appendChild(messagesContainer);
+  chatWindow.appendChild(inputContainer);
+
+  // Insert chat window into the DOM first (so getElementById in addMessage can find it)
+  const button = document.getElementById('az-ai-help-button');
+  if (button && button.parentNode) {
+    button.parentNode.insertBefore(chatWindow, button.nextSibling);
+  } else {
+    container.appendChild(chatWindow);
+  }
+
+  // Add welcome message after chat is in the DOM
+  addMessage('ai', 'Hello! I\'m here to help you with this problem. Ask me anything about the problem statement, or share your code if you need help debugging.');
+
+  // Focus the input
+  setTimeout(() => {
+    messageInput.focus();
+  }, 100);
+}
+
+// Toggle chat window visibility
+function toggleChatWindow() {
+  const chatWindow = document.getElementById('az-ai-chat-window');
+  if (chatWindow) {
+    removeChatWindow();
+  } else {
+    createChatWindow();
+  }
+}
+
+// Remove chat window
+function removeChatWindow() {
+  const chatWindow = document.getElementById('az-ai-chat-window');
+  if (chatWindow) {
+    chatWindow.remove();
+  }
+}
+
+// Add a message to the chat
+function addMessage(sender, text) {
+  const messagesContainer = document.getElementById('az-ai-chat-messages');
+  if (!messagesContainer) {
+    return;
+  }
+
+  const messageDiv = document.createElement('div');
+  messageDiv.style.cssText = `
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 85%;
+    word-wrap: break-word;
+  `;
+
+  const isUser = sender === 'user';
+  messageDiv.style.alignSelf = isUser ? 'flex-end' : 'flex-start';
+
+  const messageBubble = document.createElement('div');
+  messageBubble.style.cssText = `
+    padding: 10px 14px;
+    border-radius: 8px;
+    background-color: ${isUser ? '#2b384e' : '#33445d'};
+    color: #f1f5ff;
+    font-size: 14px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    line-height: 1.5;
+    white-space: pre-wrap;
+  `;
+  messageBubble.textContent = text;
+
+  const senderLabel = document.createElement('div');
+  senderLabel.textContent = isUser ? 'You' : 'AI';
+  senderLabel.style.cssText = `
+    font-size: 11px;
+    color: #94a3b8;
+    font-weight: 500;
+    margin-bottom: 2px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  `;
+
+  messageDiv.appendChild(senderLabel);
+  messageDiv.appendChild(messageBubble);
+  messagesContainer.appendChild(messageDiv);
+
+  // Scroll to bottom
+  messagesContainer.scrollTop = messagesContainer.scrollHeight;
+}
+
+// Send a message
+function sendMessage() {
+  const messageInput = document.getElementById('az-ai-chat-input');
+  if (!messageInput) {
+    return;
+  }
+
+  const message = messageInput.value.trim();
+  if (!message) {
+    return;
+  }
+
+  // Add user message
+  addMessage('user', message);
+
+  // Clear input
+  messageInput.value = '';
+
+  // TODO: Send to AI API and get response
+  // For now, add a placeholder response
+  setTimeout(() => {
+    addMessage('ai', 'I received your message: "' + message + '". This is a placeholder response. The AI integration will be implemented next.');
+  }, 500);
 }
 
 // Handle URL changes and button injection
 function handlePageChange() {
+  const pathname = window.location.pathname;
   if (isProblemsPage()) {
+    // Only remove chat when pathname changed (navigated to another page/problem)
+    if (lastProblemsPathname !== pathname) {
+      lastProblemsPathname = pathname;
+      removeChatWindow();
+    }
     createAIHelpButton();
   } else {
+    lastProblemsPathname = '';
     removeAIHelpButton();
   }
 }
