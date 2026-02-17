@@ -23,7 +23,8 @@
         "assets/edit.png",
         "assets/ext-icon.png",
         "assets/play.png",
-        "assets/save.png"
+        "assets/save.png",
+        "page-interceptor.js"
       ],
       "matches": ["<all_urls>"]
     }

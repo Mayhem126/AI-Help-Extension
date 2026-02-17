@@ -3,7 +3,21 @@ let lastProblemsPathname = '';
 
 // Conversation history for current chat (for Gemini API multi-turn)
 let chatHistory = [];
+let problemContext = null;
+window.addEventListener("message", (event) => {
+  if (
+    event.source !== window ||
+    !event.data ||
+    event.data.source !== "az-ai-helper"
+  ) {
+    return;
+  }
 
+  if (event.data.type === "PROBLEM_CONTEXT") {
+    problemContext = event.data.payload;
+    console.log("AZ AI: Problem context received", problemContext);
+  }
+});
 // Check if current URL is a specific problem page (not just /problems/)
 function isProblemsPage() {
   const pathname = window.location.pathname;
@@ -478,6 +492,16 @@ const observer = new MutationObserver((mutations) => {
 
 // Start observing when DOM is ready
 function init() {
+  (function injectInterceptor() {
+    if (document.getElementById("az-ai-interceptor")) return;
+  
+    const script = document.createElement("script");
+    script.src = chrome.runtime.getURL("page-interceptor.js");
+    script.id = "az-ai-interceptor";
+    script.onload = () => script.remove();
+  
+    (document.head || document.documentElement).appendChild(script);
+  })();
   // Initial check
   handlePageChange();
 
