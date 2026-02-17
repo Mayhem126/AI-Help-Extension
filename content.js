@@ -145,6 +145,35 @@ function removeAIHelpButton() {
   removeChatWindow();
 }
 
+function getChatStorageKey() {
+  if (!currentProblemId) return null;
+  return `az_ai_chat_${currentProblemId}`;
+}
+
+function saveChatHistory() {
+  const key = getChatStorageKey();
+  if (!key) return;
+
+  try {
+    localStorage.setItem(key, JSON.stringify(chatHistory));
+  } catch (e) {
+    console.error("AZ AI: Failed to save chat", e);
+  }
+}
+
+function loadChatHistory() {
+  const key = getChatStorageKey();
+  if (!key) return null;
+
+  try {
+    const stored = localStorage.getItem(key);
+    return stored ? JSON.parse(stored) : null;
+  } catch (e) {
+    console.error("AZ AI: Failed to load chat", e);
+    return null;
+  }
+}
+
 // Create and inject the chat window
 function createChatWindow() {
   // Check if chat window already exists
@@ -333,7 +362,22 @@ function createChatWindow() {
   }
 
   // Reset conversation history for this chat
-  chatHistory = [];
+  const storedChat = loadChatHistory();
+
+  if (storedChat && storedChat.length > 0) {
+    chatHistory = storedChat;
+
+    // render previous messages
+    storedChat.forEach((msg) => {
+      if (msg.role === "user") {
+        addMessage("user", msg.parts[0].text);
+      } else if (msg.role === "model") {
+        addMessage("ai", msg.parts[0].text);
+      }
+    });
+  } else {
+    chatHistory = [];
+  }
 
   // Add welcome message after chat is in the DOM
   addMessage('ai', 'Hello! I\'m here to help you with this problem. Ask me anything about the problem statement, or share your code if you need help debugging.');
@@ -497,6 +541,7 @@ function sendMessage() {
   }
   
   chatHistory.push({ role: 'user', parts: [{ text: message }] });
+  saveChatHistory();
   const contents = chatHistory.map((m) => ({
     role: m.role,
     parts: [{ text: m.parts[0].text }],
@@ -531,6 +576,7 @@ function sendMessage() {
         role: 'model',
         parts: [{ text }],
       });
+      saveChatHistory();
     })
     .catch((err) => {
       const errorMsg = err.message || 'Something went wrong. Check your API key and network.';
