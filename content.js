@@ -436,7 +436,19 @@ function addMessage(sender, text) {
     line-height: 1.5;
     white-space: pre-wrap;
   `;
-  messageBubble.textContent = text;
+  messageBubble.style.whiteSpace = "normal";
+  if (sender === "ai") {
+    messageBubble.innerHTML = marked.parse(text);
+    renderMathInElement(messageBubble, {
+      delimiters: [
+        { left: "$$", right: "$$", display: true },
+        { left: "$", right: "$", display: false }
+      ],
+      throwOnError: false
+    });
+  } else {
+    messageBubble.textContent = text;
+  }
 
   const senderLabel = document.createElement('div');
   senderLabel.textContent = isUser ? 'You' : 'AI';

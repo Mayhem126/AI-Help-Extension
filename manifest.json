@@ -9,7 +9,16 @@
   "content_scripts": [
     {
       "matches": ["https://maang.in/*"],
-      "js": ["config.js","content.js"]
+      "js": [
+        "config.js",
+        "libs/marked.min.js",
+        "libs/katex.min.js",
+        "libs/auto-render.min.js",
+        "content.js"
+      ],
+      "css": [
+        "libs/katex.min.css"
+      ]
     }
   ],
   "background": {
