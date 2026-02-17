@@ -1,41 +1,26 @@
-# Chrome-Extension-Base-Template
-This is a basic Chrome Extension base template for starting new projects off of initialized with a MIT license.
+# AZ AI Helper
+
+AI-powered Chrome extension for **maang.in** that provides contextual assistance directly inside coding problem pages.
+
+The extension automatically captures the current problem context and allows users to ask for hints, explanations, and debugging help without leaving the page.
 
 ## Features
-- ..
-- ..
-- ..
 
-## Author
-First Last
-- [Author Website]()
-- [Author Github]()
-- [Project Repository]()
+- AI assistance inside problem pages
+- Automatic problem context detection
+- Markdown, LaTeX, and code rendering
+- Chat history saved per problem
+- AI responses restricted to problem scope
 
-## Requirements
-### Knowledge
-- HTML
-- CSS
-- Javascript
-- Chrome API
-### Tools
-- Google Chrome Browser
-- IDE or Text Editor of Your Choice
+## Installation (Development)
 
-## Setup Instructions
-### For Developers
-1. Make a clone of this project, unzipped.
-2. Open Chrome Browser
-3. In a new or blank tab, type in "chrome://extensions/" (without the quotes of course) and click [Enter].
-4. At the top right corner of the page, **enable** "Developer Mode"
-5. Click the button on the page that says "Load Unpacked"
-6. Navigate to your unzipped project folder and select that and hit OK.
-7. You are now ready to start working on the extension! Just make sure you reload after each change you make to see the changes take place.
+1. Clone the repository
+2. Create a `.env` file in the root directory using `.env.example`
+3. Add your Google Gemini API key in the `.env` file as shown in `.env.example`
+4. Run the build script using:
 
-### For End Users
-1. ...
-2. ...
-3. ...
+   node build-config.js
 
-## License
-Please refer to LICENSE file.
+5. Open chrome://extensions
+6. Enable Developer Mode
+7. Click **Load unpacked** and select the project folder
