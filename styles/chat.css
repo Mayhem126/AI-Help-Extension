@@ -1,0 +1,20 @@
+#az-ai-chat-window pre {
+    background: #0f172a;
+    padding: 12px;
+    border-radius: 6px;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-top: 8px;
+    margin-bottom: 8px;
+  }
+  
+  #az-ai-chat-window code {
+    font-family: Consolas, Monaco, "Courier New", monospace;
+  }
+  
+  #az-ai-chat-window pre code {
+    background: none;
+    padding: 0;
+  }
+  
